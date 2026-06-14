@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Missing Presentation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+    --bg: #100d09;
+    --panel: #1b150f;
+    --panel-border: #3d2f1f;
+    --amber: #ffb454;
+    --amber-dim: #8a6a3f;
+    --amber-glow: #ffd9a0;
+    --red: #ff5c5c;
+    --green: #6dffb0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: 'Space Mono', 'Courier New', monospace;
+    background: var(--bg);
+    color: var(--amber);
+    min-height: 100vh;
+}
+
+/* CRT scanline overlay */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 180, 84, 0.025) 0px,
+        rgba(255, 180, 84, 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    pointer-events: none;
+    z-index: 999;
+}
+
+/* CASE FILE HUD */
+.hud {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--panel);
+    border-bottom: 1px solid var(--panel-border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+.hud-label {
+    color: var(--amber-dim);
+    white-space: nowrap;
+}
+.hud-bar-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 6px;
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    overflow: hidden;
+}
+.hud-fill {
+    height: 100%;
+    background: var(--amber);
+    box-shadow: 0 0 8px var(--amber);
+    width: 5.9%;
+    transition: width 0.4s ease;
+}
+.hud-progress {
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: var(--amber-glow);
+    white-space: nowrap;
+}
+
+.page {
+    display: none;
+    padding: 24px 20px 60px;
+    max-width: 680px;
+    margin: auto;
+}
+.active { display: block; }
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    padding: 28px 24px;
+    box-shadow: 0 0 30px rgba(255, 180, 84, 0.05), inset 0 0 60px rgba(0, 0, 0, 0.4);
+    position: relative;
+}
+
+h1, h2 {
+    font-family: 'VT323', monospace;
+    color: var(--amber-glow);
+    text-shadow: 0 0 8px rgba(255, 180, 84, 0.5);
+    letter-spacing: 2px;
+    margin-top: 0;
+}
+h1 { font-size: 42px; }
+h2 {
+    font-size: 28px;
+    border-bottom: 1px dashed var(--panel-border);
+    padding-bottom: 10px;
+}
+
+.card p {
+    line-height: 1.7;
+    margin: 14px 0;
+}
+.card p:not(.hint)::before {
+    content: "> ";
+    color: var(--amber-dim);
+}
+
+.hint {
+    color: var(--amber-dim) !important;
+    font-size: 13px;
+    border-left: 2px solid var(--panel-border);
+    padding-left: 10px;
+    margin-top: 20px !important;
+}
+.hint::before { content: "// "; }
+
+input {
+    width: 100%;
+    padding: 12px 14px;
+    margin-top: 16px;
+    font-size: 16px;
+    font-family: 'Space Mono', 'Courier New', monospace;
+    background: #0a0705;
+    border: 1px solid var(--panel-border);
+    border-radius: 2px;
+    color: var(--amber-glow);
+    caret-color: var(--amber);
+}
+input::placeholder { color: var(--amber-dim); }
+input:focus, input:focus-visible {
+    outline: none;
+    border-color: var(--amber);
+    box-shadow: 0 0 12px rgba(255, 180, 84, 0.3);
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 12px;
+    font-size: 15px;
+    font-family: 'Space Mono', 'Courier New', monospace;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    background: transparent;
+    border: 1px solid var(--amber);
+    border-radius: 2px;
+    color: var(--amber);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+button::before { content: "▸ "; }
+button:hover { background: var(--amber); color: var(--bg); }
+button:focus-visible { outline: 2px solid var(--amber-glow); outline-offset: 2px; }
+
+.error-msg {
+    display: none;
+    color: var(--red);
+    font-size: 13px;
+    margin-top: 10px;
+    letter-spacing: 1px;
+}
+.error-msg.show { display: block; }
+.error-msg::before { content: "✕ "; }
+.error-msg.shake { animation: shake 0.3s; }
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+
+/* Boot sequence on intro page */
+.boot {
+    white-space: pre-wrap;
+    font-size: 13px;
+    color: var(--amber-dim);
+    min-height: 80px;
+    margin-bottom: 16px;
+}
+#intro-content {
+    opacity: 0;
+    transition: opacity 0.8s ease;
+}
+#intro-content.reveal { opacity: 1; }
+
+/* Success / case-closed stamp */
+.stamp {
+    display: inline-block;
+    border: 3px solid var(--green);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    letter-spacing: 4px;
+    padding: 6px 16px;
+    transform: rotate(-4deg);
+    text-shadow: 0 0 10px var(--green);
+    margin-bottom: 16px;
+}
+.success-card h1 {
+    color: var(--green);
+    text-shadow: 0 0 12px var(--green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .error-msg.shake { animation: none; }
+    #intro-content { transition: none; }
+}
+
+@media (max-width: 480px) {
+    h1 { font-size: 32px; }
+    h2 { font-size: 22px; }
+    .card { padding: 20px 16px; }
+    .hud { font-size: 10px; padding: 8px 12px; gap: 8px; }
+    .hud-progress { font-size: 15px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="hud">
+    <span class="hud-label">CASE_FILE</span>
+    <div class="hud-bar-track"><div class="hud-fill" id="hud-fill"></div></div>
+    <span class="hud-progress" id="hud-progress">01 / 17</span>
+</div>
+
+<!-- PAGE 1 INTRO -->
+<div class="page active" id="p1">
+    <div class="card">
+        <div class="boot" id="boot"></div>
+        <div id="intro-content">
+            <h1>The Missing Presentation</h1>
+            <p>A USB has gone missing before submission.</p>
+            <p>Enter codes found in cards to progress.</p>
+
+            <input id="c1" placeholder="Enter code..." onkeydown="if(event.key==='Enter') check1()">
+            <div class="error-msg" id="err1">ACCESS DENIED — INVALID CODE</div>
+            <button onclick="check1()">Start Investigation</button>
+
+            <p class="hint">First clue is in the Library</p>
+        </div>
+    </div>
+</div>
+
+<!-- PAGE 2 -->
+<div class="page" id="p2">
+    <div class="card">
+        <h2>Card 2 — Library</h2>
+        <p>LIBRARY = 7</p>
+
+        <input id="c2" placeholder="Enter code..." onkeydown="if(event.key==='Enter') check2()">
+        <div class="error-msg" id="err2">INCORRECT VALUE — TRY AGAIN</div>
+        <button onclick="check2()">Unlock</button>
+    </div>
+</div>
+
+<!-- PAGE 3 -->
+<div class="page" id="p3">
+    <div class="card">
+        <h2>Card 3 — Computer Lab</h2>
+        <p>KEY = 4</p>
+
+        <input id="c3" placeholder="Enter code..." onkeydown="if(event.key==='Enter') check3()">
+        <div class="error-msg" id="err3">INCORRECT VALUE — TRY AGAIN</div>
+        <button onclick="check3()">Unlock</button>
+    </div>
+</div>
+
+<!-- PAGE 4 -->
+<div class="page" id="p4">
+    <div class="card">
+        <h2>Card 4 — Student Lounge</h2>
+        <p>COFFEE = 2</p>
+
+        <input id="c4" placeholder="Enter code..." onkeydown="if(event.key==='Enter') check4()">
+        <div class="error-msg" id="err4">INCORRECT VALUE — TRY AGAIN</div>
+        <button onclick="check4()">Solve</button>
+    </div>
+</div>
+
+<!-- PAGE 5 (PUZZLE JUMP) -->
+<div class="page" id="p5">
+    <div class="card">
+        <h2>Clue Connection</h2>
+        <p>Combine all previous values.</p>
+        <p class="hint">7 + 4 + 2 = ?</p>
+
+        <input id="c5" placeholder="Enter code..." onkeydown="if(event.key==='Enter') check5()">
+        <div class="error-msg" id="err5">INCORRECT VALUE — TRY AGAIN</div>
+        <button onclick="check5()">Submit</button>
+    </div>
+</div>
+
+<!-- PAGE 6 (JUMP STORY) -->
+<div class="page" id="p6">
+    <div class="card">
+        <h2>Investigation Continues</h2>
+        <p>You found a hidden system log.</p>
+        <p>The trail continues deeper into campus.</p>
+
+        <button onclick="go('p7')">Continue</button>
+    </div>
+</div>
+
+<!-- PAGE 7 -->
+<div class="page" id="p7">
+    <div class="card">
+        <h2>Lecturer Office</h2>
+        <p>System key detected.</p>
+        <p class="hint">Security override required.</p>
+
+        <button onclick="go('p8')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 8 -->
+<div class="page" id="p8">
+    <div class="card">
+        <h2>Notice Board</h2>
+        <p>Irrelevant numbers found.</p>
+
+        <button onclick="go('p9')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 9 -->
+<div class="page" id="p9">
+    <div class="card">
+        <h2>CCTV Room</h2>
+        <p>USB seen moving at 11:36 PM</p>
+
+        <button onclick="go('p10')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 10 -->
+<div class="page" id="p10">
+    <div class="card">
+        <h2>Printer Room</h2>
+        <p>Destination identified: Design Studio</p>
+
+        <button onclick="go('p11')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 11 -->
+<div class="page" id="p11">
+    <div class="card">
+        <h2>Design Studio</h2>
+        <p>Something is hidden here.</p>
+
+        <button onclick="go('p12')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 12 -->
+<div class="page" id="p12">
+    <div class="card">
+        <h2>System Node</h2>
+        <p>Verification required.</p>
+
+        <button onclick="go('p13')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 13 -->
+<div class="page" id="p13">
+    <div class="card">
+        <h2>Final Lock</h2>
+        <p>Enter master code to proceed</p>
+
+        <input id="c13" placeholder="Enter code..." onkeydown="if(event.key==='Enter') check13()">
+        <div class="error-msg" id="err13">AUTHENTICATION FAILED</div>
+        <button onclick="check13()">Unlock Final</button>
+    </div>
+</div>
+
+<!-- PAGE 14 -->
+<div class="page" id="p14">
+    <div class="card">
+        <h2>Discovery</h2>
+        <p>The USB was never truly lost.</p>
+
+        <button onclick="go('p15')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 15 -->
+<div class="page" id="p15">
+    <div class="card">
+        <h2>Final Clue</h2>
+        <p>It was hidden as part of a test.</p>
+
+        <button onclick="go('p16')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 16 -->
+<div class="page" id="p16">
+    <div class="card">
+        <h2>Recovery</h2>
+        <p>The USB is found behind the board.</p>
+
+        <button onclick="go('p17')">Next</button>
+    </div>
+</div>
+
+<!-- PAGE 17 END -->
+<div class="page" id="p17">
+    <div class="card success-card">
+        <div class="stamp">CASE CLOSED</div>
+        <h1>Access Granted</h1>
+        <p>You recovered the presentation.</p>
+        <p>Game complete.</p>
+    </div>
+</div>
+
+<script>
+
+const TOTAL_PAGES = 17;
+
+function updateHud(pageId){
+    const num = parseInt(pageId.slice(1), 10);
+    document.getElementById('hud-progress').textContent =
+        String(num).padStart(2, '0') + ' / ' + TOTAL_PAGES;
+    document.getElementById('hud-fill').style.width = (num / TOTAL_PAGES * 100) + '%';
+}
+
+function go(page){
+    document.querySelectorAll(".page")
+    .forEach(p => p.classList.remove("active"));
+    document.getElementById(page)
+    .classList.add("active");
+    updateHud(page);
+    window.scrollTo(0, 0);
+}
+
+function showError(id){
+    const el = document.getElementById(id);
+    el.classList.add('show');
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+}
+
+// ENTRY GATE
+function check1(){
+    if(document.getElementById("c1").value.trim().toLowerCase() === "start"){
+        go("p2");
+    } else showError("err1");
+}
+
+// 7 → Card 2
+function check2(){
+    if(document.getElementById("c2").value.trim() === "7"){
+        go("p3");
+    } else showError("err2");
+}
+
+function check3(){
+    if(document.getElementById("c3").value.trim() === "4"){
+        go("p4");
+    } else showError("err3");
+}
+
+function check4(){
+    if(document.getElementById("c4").value.trim() === "2"){
+        go("p5");
+    } else showError("err4");
+}
+
+// 13 → jump to story
+function check5(){
+    if(document.getElementById("c5").value.trim() === "13"){
+        go("p6");
+    } else showError("err5");
+}
+
+// final unlock
+function check13(){
+    if(document.getElementById("c13").value.trim().toLowerCase() === "unlock"){
+        go("p14");
+    } else showError("err13");
+}
+
+// BOOT SEQUENCE (intro page)
+const bootLines = [
+    "> BOOTING CAMPUS SECURITY TERMINAL...",
+    "> LOADING INCIDENT FILE #2026-0614...",
+    "> STATUS: 1x USB DRIVE — MISSING",
+    "> TYPE 'start' TO BEGIN INVESTIGATION_"
+];
+
+function typeBoot(){
+    const el = document.getElementById('boot');
+    const intro = document.getElementById('intro-content');
+
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        el.textContent = bootLines.join('\n');
+        intro.classList.add('reveal');
+        return;
+    }
+
+    const done = [];
+    let li = 0, ci = 0;
+    function step(){
+        if(li >= bootLines.length){
+            el.textContent = done.join('\n');
+            intro.classList.add('reveal');
+            return;
+        }
+        const line = bootLines[li];
+        el.textContent = done.concat(line.slice(0, ci)).join('\n');
+        if(ci < line.length){ ci++; setTimeout(step, 14); }
+        else { done.push(line); li++; ci = 0; setTimeout(step, 220); }
+    }
+    step();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    updateHud('p1');
+    typeBoot();
+});
+
+</script>
+
+</body>
+</html>
